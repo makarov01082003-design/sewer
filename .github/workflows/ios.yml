@@ -12,6 +12,11 @@ jobs:
       - run: npm install
       - run: npx cap add ios
       - run: npx cap sync ios
+      - name: Fullscreen settings
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :UIStatusBarHidden true" $P || /usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" $P
+          /usr/libexec/PlistBuddy -c "Set :UIViewControllerBasedStatusBarAppearance false" $P || /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" $P
       - name: Build unsigned archive
         run: |
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App \
