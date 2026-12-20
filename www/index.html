@@ -221,7 +221,7 @@ body{
   // нажатие в любой точке главного экрана (кроме кнопки улыбки) — оплата картой, тот же экран
   document.addEventListener("click", function(e){
     if (!home.classList.contains("active") || !home.classList.contains("ready")) return;
-    if (e.target.closest && e.target.closest("#payBtn")) return;
+    if (e.target.closest && e.target.closest("#payBtn, #amount, #loading, #success, #splash")) return;
     startPay();
   });
 
