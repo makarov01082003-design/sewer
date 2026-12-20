@@ -11,7 +11,7 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npx cap add ios
-            - name: App icon
+      - name: App icon
         run: find ios/App/App/Assets.xcassets/AppIcon.appiconset -name '*.png' -exec cp resources/icon.png {} \;
       - run: npx cap sync ios
       - name: Fullscreen settings
