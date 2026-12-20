@@ -1,6 +1,6 @@
 {
   "appId": "com.sewer.terminal",
-  "appName": "Sewer",
+  "appName": "sewer",
   "webDir": "www",
   "ios": {
     "contentInset": "never",
