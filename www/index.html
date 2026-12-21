@@ -152,6 +152,14 @@ body{
   </div>
 </section>
 
+<!-- Загрузка -->
+<section class="screen" id="loading">
+  <div class="center">
+    <div class="spinner" role="status" aria-label="Загрузка"></div>
+    <p class="wait">Подождите секунду</p>
+  </div>
+</section>
+
 <!-- Готово -->
 <section class="screen" id="success">
   <div class="center">
@@ -1444,9 +1452,15 @@ module.exports = QRCode;
 window.QRGen={make:function(text){var QR=R("index"),L=R("QRErrorCorrectLevel");for(var t=1;t<=40;t++){try{var q=new QR(t,L.M);q.addData(text);q.make();var n=q.getModuleCount(),m=[];for(var r=0;r<n;r++){m.push([]);for(var c=0;c<n;c++)m[r].push(q.isDark(r,c))}return m}catch(e){}}throw new Error("too long")}}})();
 </script>
 <script src="jsQR.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* Общая база Sewer. Вставьте конфиг из Firebase Console (один и тот же проект в банке и терминале). */
+var FB_CONFIG={apiKey:"",authDomain:"",projectId:"",appId:""};
+</script>
 <script>
 (function(){
-  var screens = {splash:splash, home:home, amount:amount, success:success, sqr:sqr, scn:scn, mch:mch};
+  var screens = {splash:splash, home:home, amount:amount, loading:loading, success:success, sqr:sqr, scn:scn, mch:mch};
   var digits = "";
   var timer = null;
   var MAX = 7;
@@ -1542,6 +1556,7 @@ window.QRGen={make:function(text){var QR=R("index"),L=R("QRErrorCorrectLevel");f
     var nonce = Math.random().toString(36).slice(2,10);
     cur = { card: card, amt: amt, nonce: nonce, text: confirmed };
     var payload = "SWR1." + card + "." + amt + "." + nonce + "." + sig(card, amt, nonce);
+    if (DB) DB.doc("qrs/" + nonce).set({card: card, amt: Number(amt), ts: Date.now()}).catch(function(){});
     try{
       var m = QRGen.make(payload), n = m.length, q = 4, sc = Math.max(2, Math.floor(280/(n+2*q))), sz = (n+2*q)*sc;
       var cv = document.createElement("canvas"); cv.width = cv.height = sz;
@@ -1596,12 +1611,39 @@ window.QRGen={make:function(text){var QR=R("index"),L=R("QRErrorCorrectLevel");f
     });
   }
 
+  // ===== Связь с банком: ждём перевод на карту терминала =====
+  var DB = null, unsub = null;
+  function initDb(){
+    try{
+      if (window.firebase && FB_CONFIG.projectId){ firebase.initializeApp(FB_CONFIG); DB = firebase.firestore(); }
+    }catch(e){ DB = null; }
+    if (DB){ $("toScanBtn").style.display = "none"; listen(); }
+  }
+  function listen(){
+    if (unsub){ unsub(); unsub = null; }
+    if (!DB || !getCard()) return;
+    unsub = DB.collection("transfers").where("to", "==", getCard()).onSnapshot(function(snap){
+      snap.docChanges().forEach(function(ch){
+        if (ch.type !== "added" || !cur) return;
+        var d = ch.doc.data();
+        if (d && d.qr === cur.nonce && Number(d.amt) === Number(cur.amt)){
+          var n = cur; cur = null;
+          DB.doc("qrs/" + n.nonce).delete().catch(function(){});
+          finish(n.text);
+        }
+      });
+    }, function(){});
+  }
+
   function finish(amountText){
     prepAudio();
     clearTimeout(timer);
-    $("sumText").textContent = amountText;
-    show("success"); chime();
-    timer = setTimeout(function(){ show("home"); digits = ""; render(); }, 3000);
+    show("loading");
+    timer = setTimeout(function(){
+      $("sumText").textContent = amountText;
+      show("success"); chime();
+      timer = setTimeout(function(){ show("home"); digits = ""; render(); }, 3000);
+    }, 3000);
   }
 
   $("cardBtn").addEventListener("click", function(e){
@@ -1614,7 +1656,7 @@ window.QRGen={make:function(text){var QR=R("index"),L=R("QRErrorCorrectLevel");f
   $("mchSave").addEventListener("click", function(){
     var d = $("cardInp").value.replace(/\D/g, "");
     if (d.length !== 16){ $("mchErr").textContent = "Введите 16 цифр номера карты"; return; }
-    setCard(d); cardLabel();
+    setCard(d); cardLabel(); listen();
     if (confirmed) showQr(); else show("home");
   });
   $("mchCancel").addEventListener("click", function(){ show("home"); });
@@ -1622,6 +1664,7 @@ window.QRGen={make:function(text){var QR=R("index"),L=R("QRErrorCorrectLevel");f
   $("toScanBtn").addEventListener("click", startScan);
   $("scanBack").addEventListener("click", function(){ stopCam(); show("sqr"); });
   cardLabel();
+  initDb();
   // ===== конец блока Sewer =====
 
   render();
